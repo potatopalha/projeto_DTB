@@ -1,0 +1,27 @@
+# Ambiente virtual e caches locais
+.venv/
+.codex
+.aws
+.agents
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Documentos reais e potencialmente confidenciais.
+# Esta pasta não deve ser versionada nem usada como fixture de teste.
+data/raw/
+data/results
+# Saídas geradas pelo Databook
+SAIDA/
+data/results/
+Databook_Final.pdf
+Databook_Base.pdf
+*.tmp.pdf
+
+# Arquivos temporários de sistema/editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

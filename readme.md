@@ -1,0 +1,202 @@
+# Gerador de Databook Técnico
+
+Ferramenta Python que reúne documentos técnicos em PDF em um único Databook,
+com índice, divisórias de fabricantes, numeração de páginas e relatórios de
+validação.
+
+## Regra de proteção de dados
+
+Documentos reais devem permanecer em `data/raw/`. Essa pasta é ignorada pelo
+Git e não deve ser usada em testes, exemplos, fixtures ou diagnósticos.
+
+Todo teste e exemplo deste projeto deve usar exclusivamente documentos
+fictícios e sintéticos. Não adicione PDFs reais ao repositório e não copie
+conteúdo de documentos reais para logs ou documentação.
+
+## Requisitos
+
+- Python 3.10 ou superior.
+- Dependências listadas em `requirements.txt`.
+- Tkinter apenas para a interface gráfica.
+
+Em Linux/Ubuntu, caso o Tkinter não esteja instalado:
+
+```bash
+sudo apt install python3-tk
+```
+
+## Instalação
+
+Crie e ative um ambiente virtual:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+No Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Instale as dependências:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Para executar os testes automatizados, instale também as dependências de
+desenvolvimento:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+## Estrutura de entrada
+
+A pasta raiz deve conter:
+
+```text
+databook/
+├── 00_capa/
+│   └── capa.pdf
+├── 01_manuais/
+│   └── manual.pdf
+├── 02_projetos/
+│   └── diagrama.pdf
+├── 03_ensaios/
+│   └── ensaio.pdf
+├── 04_documentos_adicionais/
+│   └── documento.pdf
+└── Fabricante Teste/
+    ├── (MOD-001) Manual ficticio.pdf
+    └── (MOD-002) Catalogo ficticio.pdf
+```
+
+`00_capa` é obrigatória e precisa conter pelo menos um PDF válido. As pastas
+`01_manuais`, `02_projetos` e `03_ensaios` são opcionais. Qualquer pasta de
+primeiro nível que não seja reservada é tratada como fabricante.
+
+Pastas iniciadas por `04_` são tratadas como documentos adicionais e entram
+antes das seções de fabricantes.
+
+O programa não percorre subpastas internas.
+
+## Nome dos documentos de fabricantes
+
+O formato recomendado é:
+
+```text
+(MODELO) DESCRIÇÃO.pdf
+```
+
+Exemplo fictício:
+
+```text
+(MOD-001) Manual de instalação fictício.pdf
+```
+
+Quando o padrão não é encontrado, o documento ainda pode ser incluído, mas
+será registrado em `Arquivos_Nao_Identificados.txt`.
+
+## Execução pelo terminal
+
+Usando a pasta de saída padrão `SAIDA`:
+
+```bash
+python source/dtb_gerador.py /caminho/para/databook
+```
+
+Definindo uma saída específica:
+
+```bash
+python source/dtb_gerador.py /caminho/para/databook --output /caminho/para/saida
+```
+
+Exemplo usando os documentos reais da pasta reservada de entrada e salvando
+os resultados em `data/results`:
+
+```bash
+python source/dtb_gerador.py data/raw/cubiculo --output data/results
+```
+
+Sem argumentos, o programa tenta abrir a interface gráfica:
+
+```bash
+python source/dtb_gerador.py
+```
+
+## Saídas
+
+Na pasta de saída são criados:
+
+- `Databook_Final.pdf`: PDF final consolidado.
+- `Arquivos_Nao_Processados.txt`: arquivos inválidos ou ignorados.
+- `Arquivos_Nao_Identificados.txt`: PDFs de fabricantes fora do padrão de
+  identificação.
+- `Validacao_Databook.txt`: resultado das validações estruturais.
+
+## Ordem do PDF final
+
+1. Capa principal.
+2. Índice.
+3. Manuais.
+4. Projetos e diagramas.
+5. Ensaios e testes.
+6. Documentos `04_*`.
+7. Capa de cada fabricante.
+8. Documentos do respectivo fabricante.
+
+## Validações realizadas
+
+O programa verifica se:
+
+- O PDF final existe e possui conteúdo.
+- A quantidade de páginas é a esperada.
+- As páginas têm dimensões válidas.
+- O índice está presente.
+- Páginas de amostra podem ser renderizadas.
+- O rodapé de paginação está presente nas páginas amostradas.
+- O PDF também pode ser lido pelo `pypdf`.
+
+## Desenvolvimento seguro
+
+Leia `AGENTS.md` antes de modificar o código. Testes e exemplos devem usar
+somente dados fictícios. Nunca use arquivos de `data/raw/` como fixtures ou
+como entrada de comandos de diagnóstico.
+
+As pastas de teste devem ser temporárias ou conter apenas documentos
+sintéticos pequenos. Arquivos gerados e documentos reais não devem ser
+versionados.
+
+## Execução dos testes
+
+Os testes usam apenas PDFs sintéticos criados durante a execução em diretórios
+temporários. Nunca é necessário copiar documentos de `data/raw/` para os
+testes.
+
+Com o ambiente virtual ativado, execute toda a suíte com:
+
+```bash
+python -m pytest -q
+```
+
+Também é possível executar diretamente pelo ambiente virtual sem ativá-lo:
+
+```bash
+./.venv/bin/python -m pytest -q
+```
+
+Para executar apenas uma área específica:
+
+```bash
+python -m pytest -q tests/test_scan.py
+python -m pytest -q tests/test_generation.py
+python -m pytest -q tests/test_validation.py
+```
+
+A suíte cobre a leitura da estrutura, ordenação, geração do PDF, índice,
+rodapé, relatórios, validação independente com PyMuPDF e `pypdf`, além do
+processamento dos argumentos da linha de comando.

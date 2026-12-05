@@ -1,0 +1,8 @@
+# Dependências de execução do Gerador de Databook Técnico.
+#
+# O tkinter não é distribuído pelo pip. Em Linux/Ubuntu, instale-o pelo
+# gerenciador do sistema, por exemplo: sudo apt install python3-tk
+
+PyMuPDF>=1.24,<2
+pypdf>=5,<7
+reportlab>=4,<5
