@@ -31,7 +31,10 @@ relatar a divergência e pedir autorização do usuário para decidir se ela dev
 
 ## Regras para alterações
 
-- Não modificar PDFs de entrada.
+- Não modificar PDFs considerados como entrada. A pasta de saída escolhida
+  é excluída das entradas e permite substituir os quatro arquivos de saída
+  com nomes fixos e reutilizar o temporário `Databook_Final.tmp.pdf`, conforme
+  `specs/specs.md`.
 - Não alterar o contrato público de `gerar_databook` ou `validar_databook`
   sem atualizar `specs.md`, `readme.md` e os testes afetados.
 - Preservar a ordem determinística dos documentos.
@@ -40,7 +43,9 @@ relatar a divergência e pedir autorização do usuário para decidir se ela dev
 - Não silenciar erros de leitura de PDFs.
 - Não introduzir processamento recursivo sem atualizar o escopo formal.
 - Não alterar a estrutura de pastas esperada sem atualizar a especificação.
-- Não sobrescrever arquivos de entrada.
+- Não sobrescrever arquivos considerados como entrada. A única restrição
+  de localização da saída é não coincidir com a raiz de entrada; não exigir
+  controle de integridade, pasta vazia ou relatórios anteriores.
 - Mudanças não relacionadas ao objetivo da tarefa devem ser relatadas ao
   usuário e só devem ser implementadas com autorização humana. 
 - Manter mensagens e relatórios compreensíveis em português.

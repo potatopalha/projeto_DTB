@@ -142,17 +142,22 @@ Na pasta de saída são criados:
   identificação.
 - `Validacao_Databook.txt`: resultado das validações estruturais.
 
-Use uma pasta exclusiva para saída. Dentro da raiz, ela deve ser uma
-subpasta direta, como `SAIDA`, vazia ou contendo somente os quatro arquivos
-acima. A raiz, seções reservadas, pastas `04_*` e subpastas internas não
-podem ser usadas como saída. Fabricantes não são excluídos apenas por terem
-o mesmo nome de uma saída localizada fora da raiz.
+A saída pode ser qualquer pasta diferente da raiz de entrada. A comparação
+considera os caminhos resolvidos, inclusive links para a mesma raiz.
+Pastas existentes, seções reservadas, fabricantes, subpastas e destinos
+externos são aceitos. Não é necessário usar uma pasta vazia nem preservar
+relatórios ou controles de integridade de execuções anteriores.
 
-Para repetir a geração e substituir um PDF final existente, os três
-relatórios da execução anterior também devem estar presentes. Sem esse
-conjunto, escolha uma nova pasta vazia. Links simbólicos ou físicos nos
-arquivos de saída, inclusive no temporário `Databook_Final.tmp.pdf`, são
-recusados antes de gravar arquivos.
+Em uma nova execução, os quatro arquivos acima são substituídos. O nome
+`Databook_Final.tmp.pdf` é reservado ao temporário de trabalho, que pode ser
+substituído e removido durante a geração. Os demais arquivos da pasta são
+preservados. Links nos arquivos de saída são substituídos sem alterar os
+arquivos aos quais apontavam.
+
+A pasta escolhida como saída é ignorada como entrada. Se for `00_capa`, a
+geração falhará por falta da capa obrigatória entre as entradas. Subpastas
+internas continuam sem ser percorridas. Um fabricante com o mesmo nome de
+uma saída externa continua sendo processado normalmente.
 
 ## Ordem do PDF final
 
@@ -175,7 +180,9 @@ O programa verifica se:
 - O índice está presente.
 - Páginas de amostra podem ser renderizadas.
 - O rodapé completo `Página X de Y` está presente nas páginas amostradas,
-  com número da página e total corretos.
+  com número da página e total corretos, na faixa inferior de 60 pontos da
+  página exibida. A verificação considera a rotação e a área de recorte;
+  a mesma frase no corpo do documento não é aceita como rodapé.
 - O PDF também pode ser lido pelo `pypdf`.
 
 ## Desenvolvimento seguro

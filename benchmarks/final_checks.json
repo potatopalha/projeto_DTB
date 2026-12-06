@@ -1,0 +1,35 @@
+{
+  "frase_no_corpo_aprovada_como_rodape": true,
+  "pasta_caso_limite_classificada_como_fabricante": true,
+  "pdf_sintetico_sobrescrito_quando_quatro_nomes_coincidem": true,
+  "cropbox_deslocado_e_rotacoes": [
+    0,
+    90,
+    180,
+    270
+  ],
+  "fontes_testes_documentacao_inalterados": true,
+  "hashes_fontes_e_testes": {
+    "tests/test_validation.py": "77275a1f748824e35a097d925d8ff5eb794d64fda5d9d8e1668234e2a7be3959",
+    "tests/test_regression.py": "fffbb7a3ea4dc88f8292aa70776068367d752f4925a276c6ff0d7864ce8e0f71",
+    "tests/test_gui.py": "976fbaebaf22a8b8a5ac53484ecdbad61e2ca96e136df2151e97756fd299c9e5",
+    "tests/test_generation.py": "afa9e5be129102898fe5eaf128c9432a7926bcf4ea56f04186219b7b476b1171",
+    "tests/test_scan.py": "617b587c8f8e5460058bd2e6f4e044cedf8cb7d4f74c6b16e114b16719c92388",
+    "tests/test_interfaces.py": "3b414cc0574643cadfaa246528f6b868118d1e201b73644b00eb0db93b1ef010",
+    "tests/test_progress.py": "ef7ba2b51fe46f3aea6d4555eeadf0fec4d5fd96d81bb7c8932338a0fa6cf293",
+    "tests/conftest.py": "c9ca4af4a6461018dc5144c58416c2423ccca07ad3f831e40c571901f2b356b2",
+    "tests/test_cli.py": "8e028bd5063ecb59be5b85a4f049d5baa4d00cd961c5cb4bb50fab5f203067b6",
+    "tests/test_utils.py": "f1174bdd7179f6e033ca4c31fc9bb663fa4ef3cf5c94435574caa58d8654029a",
+    "source/dtb_progress.py": "bd5f0b4d92572ab2eadf76fff7c4d34253b7e06fa8634543e22c16d0c3530813",
+    "source/dtb_gerador.py": "ca458501dabd5efa17cdb8e9e5ed05511890af41711864e36cf7465bc0c892c9",
+    "source/dtb_gui.py": "7adc5433c3bd7d6ed9ce9445f425156603a37fbe2af4d6952522197c80f148f8",
+    "specs/specs.md": "f8747a7dacaf670df9b541ce1986287851f131795257f15ab82a8a213df365cf",
+    "readme.md": "580eb9e4da2cadae37805ff734ec1d4f0df41c8c6f16426bed7e5aef5ac04768",
+    "AGENTS.md": "a50b68947b9c9b907649a201488716b4474f413e79923f20daaaedf330dd2a3e"
+  },
+  "assinaturas_publicas": {
+    "gerar_databook": "(root_dir: 'Path', output_dir: 'Path') -> 'Path'",
+    "validar_databook": "(final_pdf: 'str | Path', expected_total: 'int', index_start_0: 'int' = 0) -> 'bool'"
+  },
+  "sintaxe_python_3_10": true
+}

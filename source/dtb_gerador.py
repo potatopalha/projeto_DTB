@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import os
 import re
 import shutil
@@ -64,6 +65,7 @@ FOOTER_PADDING_X = 4
 FOOTER_PADDING_Y = 2
 FOOTER_MIN_WIDTH = 58
 FOOTER_MAX_WIDTH = 105
+FOOTER_VALIDATION_HEIGHT = 60  # faixa inferior, em pontos na orientação exibida
 
 # Desempenho para databooks extensos (milhares de páginas).
 # Logs periódicos evitam a impressão de que o programa travou.
@@ -193,29 +195,9 @@ def find_folder_case_insensitive(root: Path, folder_name: str) -> Path | None:
 
 
 def validate_output_directory(root: Path, output_dir: Path) -> None:
-    """Recusa destinos que possam sobrescrever documentos de entrada."""
-    root, output_dir = root.resolve(), output_dir.resolve()
-    artifacts = {FINAL_FILENAME, FAILURE_REPORT_FILENAME,
-                 UNIDENTIFIED_REPORT_FILENAME, VALIDATION_REPORT_FILENAME}
-    if output_dir == root:
+    """A única restrição de localização é não salvar na própria raiz."""
+    if output_dir.resolve() == root.resolve():
         raise ValueError("A pasta de saída deve ser diferente da pasta raiz.")
-    if output_dir.is_relative_to(root):
-        relative = output_dir.relative_to(root)
-        name = normalize_folder_name(relative.parts[0])
-        if len(relative.parts) != 1 or name in SPECIAL_FOLDERS or name.startswith(OPTIONAL_PREFIX):
-            raise ValueError("A pasta de saída não pode ocupar uma seção de entrada ou subpasta interna.")
-        if output_dir.is_dir() and any(
-            not item.is_file() or item.name not in artifacts for item in output_dir.iterdir()
-        ):
-            raise ValueError("A pasta de saída contém arquivos de entrada; escolha uma pasta exclusiva.")
-    for filename in artifacts | {Path(FINAL_FILENAME).with_suffix('.tmp.pdf').name}:
-        target = output_dir / filename
-        if target.is_symlink() or (target.is_file() and target.stat().st_nlink > 1):
-            raise ValueError("Um arquivo de saída é um link; escolha uma pasta exclusiva sem links.")
-    if (output_dir / FINAL_FILENAME).exists() and not all(
-        (output_dir / filename).is_file() for filename in artifacts
-    ):
-        raise ValueError("A pasta de saída contém um PDF sem o conjunto de relatórios de uma saída anterior.")
 
 
 def is_pdf(path: Path) -> bool:
@@ -379,7 +361,9 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
         raise FileNotFoundError(f"Pasta raiz não encontrada: {root}")
 
     children = sorted(root.iterdir(), key=natural_sort_key)
-    directories = [child for child in children if child.is_dir()]
+    resolved_output = output_dir.resolve()
+    directories = [child for child in children
+                   if child.is_dir() and child.resolve() != resolved_output]
     special_dirs: dict[str, Path] = {}
     for folder in directories:
         name = normalize_folder_name(folder.name)
@@ -402,13 +386,11 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
     # inseridos em ordem natural para evitar perda acidental de conteúdo.
     cover_dir = special_dirs.get("00_capa")
     if cover_dir is None:
-        raise FileNotFoundError("A pasta obrigatória '00_capa' não foi encontrada.")
+        raise FileNotFoundError("A pasta obrigatória '00_capa' não foi encontrada entre as pastas de entrada.")
 
     # Reutilizar as listagens para progresso e processamento, sem descer
     # para subpastas internas ou incluir a saída entre os fabricantes.
-    resolved_output = output_dir.resolve()
-    input_dirs = [folder for folder in directories
-                  if folder.resolve() != resolved_output or folder in special_dirs.values()]
+    input_dirs = directories
     folder_entries = {folder: sorted(folder.iterdir(), key=natural_sort_key) for folder in input_dirs}
     progress = ScanProgress(total=sum(len(entries) for entries in folder_entries.values()))
 
@@ -1098,7 +1080,18 @@ def validate_final_pdf(final_pdf: Path, expected_total: int, index_start_0: int)
             # 6. Verificação do rodapé nas páginas amostradas.
             footer_ok = True
             for idx in sample_indices:
-                text = doc[idx].get_text("text")
+                page = doc[idx]
+                visual_rect = page.rect
+                footer_band = fitz.Rect(
+                    visual_rect.x0, max(visual_rect.y0, visual_rect.y1 - FOOTER_VALIDATION_HEIGHT),
+                    visual_rect.x1, visual_rect.y1,
+                )
+                # A extração fornece coordenadas sem rotação. Verificar cada
+                # palavra na página exibida impede aceitar o número no corpo.
+                text = " ".join(
+                    word[4] for word in page.get_text("words")
+                    if footer_band.contains(fitz.Rect(word[:4]) * page.rotation_matrix)
+                )
                 expected_footer = rf"(?<!\w)Página\s+{idx + 1}\s+de\s+{actual_total}(?!\w)"
                 if re.search(expected_footer, text) is None:
                     footer_ok = False
@@ -1132,12 +1125,29 @@ def validate_final_pdf(final_pdf: Path, expected_total: int, index_start_0: int)
     return ok, statuses
 
 
+@contextmanager
+def _replace_report(path: Path):
+    """Substitui a entrada de saída sem escrever através de links existentes."""
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as report:
+            temporary_path = Path(report.name)
+            yield report
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+
 def write_reports(output_dir: Path, scan: ScanResult, validation_lines: Iterable[str]) -> None:
     failures_path = output_dir / FAILURE_REPORT_FILENAME
     unidentified_path = output_dir / UNIDENTIFIED_REPORT_FILENAME
     validation_path = output_dir / VALIDATION_REPORT_FILENAME
 
-    with failures_path.open("w", encoding="utf-8") as f:
+    with _replace_report(failures_path) as f:
         f.write("ARQUIVOS NAO PROCESSADOS / IGNORADOS\n")
         f.write("=" * 70 + "\n\n")
         if not scan.failed_pdfs and not scan.ignored_non_pdf:
@@ -1152,7 +1162,7 @@ def write_reports(output_dir: Path, scan: ScanResult, validation_lines: Iterable
                 for path in scan.ignored_non_pdf:
                     f.write(f"- {display_path(path, scan.root)}\n")
 
-    with unidentified_path.open("w", encoding="utf-8") as f:
+    with _replace_report(unidentified_path) as f:
         f.write("ARQUIVOS PROCESSADOS COM METADADOS NAO IDENTIFICADOS\n")
         f.write("=" * 70 + "\n\n")
         if not scan.unidentified:
@@ -1166,7 +1176,7 @@ def write_reports(output_dir: Path, scan: ScanResult, validation_lines: Iterable
             for path, reason in scan.unidentified:
                 f.write(f"- {display_path(path, scan.root)}\n  Motivo: {reason}\n\n")
 
-    with validation_path.open("w", encoding="utf-8") as f:
+    with _replace_report(validation_path) as f:
         f.write("VALIDACAO DO DATABOOK\n")
         f.write("=" * 70 + "\n\n")
         for line in validation_lines:

@@ -1,0 +1,284 @@
+{
+  "ambiente": {
+    "python": "3.14.4",
+    "sistema": "Linux",
+    "arquitetura": "x86_64",
+    "cpus_logicas": 4,
+    "dependencias": {
+      "PyMuPDF": "1.28.2",
+      "pypdf": "6.21.4",
+      "reportlab": "4.5.1"
+    },
+    "sha256_codigo": "ca458501dabd5efa17cdb8e9e5ed05511890af41711864e36cf7465bc0c892c9"
+  },
+  "metodo": {
+    "repeticoes": 5,
+    "tempo": "Somente gerar_databook, sem criação das entradas e verificação de hashes.",
+    "memoria": "Pico RSS do processo isolado, incluindo imports e criação das entradas; null se indisponível.",
+    "limites": "PDFs simples com texto; não representa imagens, CAD ou compressão complexa. Sem controle de cache de disco."
+  },
+  "resumo": {
+    "muitos_pequenos": {
+      "mediana_total_s": 1.8876269070024136,
+      "minimo_total_s": 1.8424096000089776,
+      "maximo_total_s": 1.9645647070137784,
+      "medianas_etapas_s": {
+        "leitura": 0.11679190100403503,
+        "fontes": 5.4500007536262274e-05,
+        "capas": 0.007133999984944239,
+        "indice": 0.7265332029783167,
+        "montagem_e_gravacao_base": 0.1750605010020081,
+        "rodapes_e_gravacao_final": 0.7855533029942308,
+        "validacao": 0.0771781999792438,
+        "relatorios": 0.00020710000535473228
+      }
+    },
+    "poucos_extensos": {
+      "mediana_total_s": 0.6328456010087393,
+      "minimo_total_s": 0.5927139009872917,
+      "maximo_total_s": 0.636818901024526,
+      "medianas_etapas_s": {
+        "leitura": 0.0033361999958287925,
+        "fontes": 4.499999340623617e-05,
+        "capas": 0.007118800014723092,
+        "indice": 0.024503399996319786,
+        "montagem_e_gravacao_base": 0.028180399996927008,
+        "rodapes_e_gravacao_final": 0.4891091010067612,
+        "validacao": 0.07194870000239462,
+        "relatorios": 0.00021860000560991466
+      }
+    }
+  },
+  "execucoes": [
+    {
+      "cenario": "muitos_pequenos",
+      "pdfs_entrada": 241,
+      "paginas_entrada": 241,
+      "paginas_finais": 250,
+      "bytes_entrada": 331857,
+      "bytes_pdf_final": 291785,
+      "tempo_total_s": 1.9137020990019664,
+      "tempos_etapas_s": {
+        "leitura": 0.13609559999895282,
+        "fontes": 5.6599994422867894e-05,
+        "capas": 0.0071551000291947275,
+        "indice": 0.7439389000064693,
+        "montagem_e_gravacao_base": 0.1733234999992419,
+        "rodapes_e_gravacao_final": 0.7745169989939313,
+        "validacao": 0.07663119997596368,
+        "relatorios": 0.00032740001915954053
+      },
+      "pico_rss_processo_mib": 97.12109375,
+      "geracoes_indice": 3,
+      "bytes_pdf_base": 166442,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "muitos_pequenos",
+      "pdfs_entrada": 241,
+      "paginas_entrada": 241,
+      "paginas_finais": 250,
+      "bytes_entrada": 331857,
+      "bytes_pdf_final": 291785,
+      "tempo_total_s": 1.8424096000089776,
+      "tempos_etapas_s": {
+        "leitura": 0.11419379999279045,
+        "fontes": 5.57999883312732e-05,
+        "capas": 0.007133999984944239,
+        "indice": 0.6861150000186171,
+        "montagem_e_gravacao_base": 0.16899400000693277,
+        "rodapes_e_gravacao_final": 0.7872609999903943,
+        "validacao": 0.0771781999792438,
+        "relatorios": 0.00020560002303682268
+      },
+      "pico_rss_processo_mib": 97.31640625,
+      "geracoes_indice": 3,
+      "bytes_pdf_base": 166442,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "muitos_pequenos",
+      "pdfs_entrada": 241,
+      "paginas_entrada": 241,
+      "paginas_finais": 250,
+      "bytes_entrada": 331857,
+      "bytes_pdf_final": 291785,
+      "tempo_total_s": 1.8808862070145551,
+      "tempos_etapas_s": {
+        "leitura": 0.1170694999746047,
+        "fontes": 5.440000677481294e-05,
+        "capas": 0.007067200029268861,
+        "indice": 0.7265332029783167,
+        "montagem_e_gravacao_base": 0.1750605010020081,
+        "rodapes_e_gravacao_final": 0.7788695030030794,
+        "validacao": 0.07485679999808781,
+        "relatorios": 0.00022509999689646065
+      },
+      "pico_rss_processo_mib": 97.2265625,
+      "geracoes_indice": 3,
+      "bytes_pdf_base": 166442,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "muitos_pequenos",
+      "pdfs_entrada": 241,
+      "paginas_entrada": 241,
+      "paginas_finais": 250,
+      "bytes_entrada": 331857,
+      "bytes_pdf_final": 291785,
+      "tempo_total_s": 1.8876269070024136,
+      "tempos_etapas_s": {
+        "leitura": 0.11679190100403503,
+        "fontes": 5.429997690953314e-05,
+        "capas": 0.009064199985004961,
+        "indice": 0.7167163020058069,
+        "montagem_e_gravacao_base": 0.1793279010162223,
+        "rodapes_e_gravacao_final": 0.7855533029942308,
+        "validacao": 0.07883099999162368,
+        "relatorios": 0.00020710000535473228
+      },
+      "pico_rss_processo_mib": 97.36328125,
+      "geracoes_indice": 3,
+      "bytes_pdf_base": 166442,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "muitos_pequenos",
+      "pdfs_entrada": 241,
+      "paginas_entrada": 241,
+      "paginas_finais": 250,
+      "bytes_entrada": 331857,
+      "bytes_pdf_final": 291785,
+      "tempo_total_s": 1.9645647070137784,
+      "tempos_etapas_s": {
+        "leitura": 0.11314380000112578,
+        "fontes": 5.4500007536262274e-05,
+        "capas": 0.00652339996304363,
+        "indice": 0.7453713029972278,
+        "montagem_e_gravacao_base": 0.2109244010061957,
+        "rodapes_e_gravacao_final": 0.8081107029865962,
+        "validacao": 0.07920310000190511,
+        "relatorios": 0.0002038999809883535
+      },
+      "pico_rss_processo_mib": 97.140625,
+      "geracoes_indice": 3,
+      "bytes_pdf_base": 166442,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "poucos_extensos",
+      "pdfs_entrada": 5,
+      "paginas_entrada": 241,
+      "paginas_finais": 246,
+      "bytes_entrada": 118389,
+      "bytes_pdf_final": 230141,
+      "tempo_total_s": 0.636818901024526,
+      "tempos_etapas_s": {
+        "leitura": 0.004417399992235005,
+        "fontes": 5.199998850002885e-05,
+        "capas": 0.005855000024894252,
+        "indice": 0.024503399996319786,
+        "montagem_e_gravacao_base": 0.028180399996927008,
+        "rodapes_e_gravacao_final": 0.500057700992329,
+        "validacao": 0.07271390000823885,
+        "relatorios": 0.00021860000560991466
+      },
+      "pico_rss_processo_mib": 87.1015625,
+      "geracoes_indice": 2,
+      "bytes_pdf_base": 111047,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "poucos_extensos",
+      "pdfs_entrada": 5,
+      "paginas_entrada": 241,
+      "paginas_finais": 246,
+      "bytes_entrada": 118389,
+      "bytes_pdf_final": 230141,
+      "tempo_total_s": 0.6105323009833228,
+      "tempos_etapas_s": {
+        "leitura": 0.003296300012152642,
+        "fontes": 4.499999340623617e-05,
+        "capas": 0.007118800014723092,
+        "indice": 0.025894599995808676,
+        "montagem_e_gravacao_base": 0.02680059999693185,
+        "rodapes_e_gravacao_final": 0.47431490098824725,
+        "validacao": 0.07194870000239462,
+        "relatorios": 0.00021329999435693026
+      },
+      "pico_rss_processo_mib": 87.1953125,
+      "geracoes_indice": 2,
+      "bytes_pdf_base": 111047,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "poucos_extensos",
+      "pdfs_entrada": 5,
+      "paginas_entrada": 241,
+      "paginas_finais": 246,
+      "bytes_entrada": 118389,
+      "bytes_pdf_final": 230141,
+      "tempo_total_s": 0.5927139009872917,
+      "tempos_etapas_s": {
+        "leitura": 0.0033361999958287925,
+        "fontes": 4.420001641847193e-05,
+        "capas": 0.006769799976609647,
+        "indice": 0.022907700011273846,
+        "montagem_e_gravacao_base": 0.026785099995322526,
+        "rodapes_e_gravacao_final": 0.46120860101655126,
+        "validacao": 0.0706036000046879,
+        "relatorios": 0.00022119999630376697
+      },
+      "pico_rss_processo_mib": 87.28125,
+      "geracoes_indice": 2,
+      "bytes_pdf_base": 111047,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "poucos_extensos",
+      "pdfs_entrada": 5,
+      "paginas_entrada": 241,
+      "paginas_finais": 246,
+      "bytes_entrada": 118389,
+      "bytes_pdf_final": 230141,
+      "tempo_total_s": 0.6365458010113798,
+      "tempos_etapas_s": {
+        "leitura": 0.003899499977706,
+        "fontes": 4.9700000090524554e-05,
+        "capas": 0.010331400000723079,
+        "indice": 0.022457600018242374,
+        "montagem_e_gravacao_base": 0.02896850000252016,
+        "rodapes_e_gravacao_final": 0.4964132010063622,
+        "validacao": 0.07340239998302422,
+        "relatorios": 0.00021550001110881567
+      },
+      "pico_rss_processo_mib": 87.1640625,
+      "geracoes_indice": 2,
+      "bytes_pdf_base": 111047,
+      "validacao_aprovada": true
+    },
+    {
+      "cenario": "poucos_extensos",
+      "pdfs_entrada": 5,
+      "paginas_entrada": 241,
+      "paginas_finais": 246,
+      "bytes_entrada": 118389,
+      "bytes_pdf_final": 230141,
+      "tempo_total_s": 0.6328456010087393,
+      "tempos_etapas_s": {
+        "leitura": 0.0033319999929517508,
+        "fontes": 4.470002022571862e-05,
+        "capas": 0.007796999969286844,
+        "indice": 0.024834400013787672,
+        "montagem_e_gravacao_base": 0.03619849999086,
+        "rodapes_e_gravacao_final": 0.4891091010067612,
+        "validacao": 0.07040820000111125,
+        "relatorios": 0.00025740001001395285
+      },
+      "pico_rss_processo_mib": 87.1875,
+      "geracoes_indice": 2,
+      "bytes_pdf_base": 111047,
+      "validacao_aprovada": true
+    }
+  ]
+}

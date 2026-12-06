@@ -126,21 +126,29 @@ Validacao_Databook.txt
 
 O arquivo final deve conter o índice e o rodapé `Página X de Y`.
 
-### Proteção da pasta de saída
+### Pasta de saída
 
-A saída deve ser exclusiva para os resultados. Não pode coincidir com a
-raiz, ocupar uma seção reservada ou `04_*`, nem ficar em subpastas internas
-da estrutura de entrada. Dentro da raiz, deve ser uma subpasta direta,
-vazia ou contendo somente os quatro arquivos de saída.
+A única restrição de localização é que a saída não coincida com a pasta
+raiz de entrada, comparando os caminhos resolvidos. Essa condição causa
+`ValueError` antes da criação de pastas ou gravação de arquivos.
 
-Um `Databook_Final.pdf` existente só pode ser substituído quando os três
-relatórios também existirem, identificando uma saída anterior. Arquivos de
-saída, incluindo `Databook_Final.tmp.pdf`, não podem ser links simbólicos
-nem arquivos com múltiplos links físicos. Destinos inseguros causam
-`ValueError` antes da criação da pasta ou gravação de arquivos.
+Qualquer outra pasta pode ser usada, inclusive pastas existentes, seções
+reservadas, fabricantes, pastas `04_*`, subpastas internas e destinos
+externos. Não há exigência de pasta vazia, relatórios anteriores, hashes ou
+controle de integridade. Os quatro arquivos de saída com nomes fixos são
+substituídos em novas execuções. O nome `Databook_Final.tmp.pdf` é reservado
+ao arquivo temporário de trabalho, que pode ser substituído e removido
+durante a geração. Os demais arquivos são preservados.
 
-A varredura exclui a pasta de saída pelo caminho resolvido, sem excluir
-fabricantes apenas por terem o mesmo nome de uma saída externa.
+A pasta selecionada como saída é ignorada como entrada, inclusive quando
+corresponde a uma seção reservada. A exclusão usa o caminho resolvido, sem
+excluir fabricantes apenas por terem o mesmo nome de uma saída externa.
+Se `00_capa` for escolhida como saída, ela será excluída da entrada e a
+geração falhará pela ausência da capa obrigatória entre os documentos de
+entrada. A seleção da saída não introduz leitura recursiva.
+
+Arquivos de saída que sejam links são substituídos na pasta selecionada,
+sem alterar o conteúdo dos arquivos aos quais os links apontavam.
 
 ## 8. Regras de falha
 
@@ -161,7 +169,9 @@ fabricantes apenas por terem o mesmo nome de uma saída externa.
 
 Uma execução válida deve garantir que:
 
-- Os PDFs de entrada não sejam modificados.
+- Os PDFs considerados como entrada não sejam modificados. A pasta de
+  saída é excluída das entradas, e seus arquivos com os quatro nomes de
+  saída podem ser substituídos.
 - A ordem de montagem seja determinística.
 - O total de páginas montado seja igual ao total teórico.
 - O índice seja recalculado até estabilizar.
@@ -169,7 +179,10 @@ Uma execução válida deve garantir que:
 - Todas as páginas tenham dimensões válidas.
 - O índice seja detectável no PDF final.
 - O rodapé completo `Página X de Y` seja detectável nas páginas amostradas,
-  com X igual à posição da página e Y igual ao total efetivo do PDF.
+  com X igual à posição da página e Y igual ao total efetivo do PDF. As
+  palavras devem estar inteiramente na faixa inferior de 60 pontos da página
+  exibida, considerando sua rotação e área de recorte. A mesma frase no
+  corpo ou no cabeçalho não comprova a existência de rodapé.
 - Os documentos não identificados sejam preservados e relatados.
 
 ## 10. Interfaces públicas

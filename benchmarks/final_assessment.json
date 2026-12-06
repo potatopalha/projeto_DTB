@@ -1,0 +1,76 @@
+{
+  "conclusao": "Avaliação concluída com ressalvas: casos cobertos preservados; dois problemas adicionais reproduzidos.",
+  "testes": {
+    "aprovados": 91,
+    "tempo_s": 3.41,
+    "arquivos_inalterados": true
+  },
+  "benchmark_comparativo": {
+    "muitos_pequenos": {
+      "tempo_referencia_s": 1.9617574980075005,
+      "tempo_final_s": 1.8876269070024136,
+      "variacao_tempo_percentual": -3.778784639812982,
+      "mediana_rss_referencia_mib": 97.59375,
+      "mediana_rss_final_mib": 97.2265625,
+      "paginas_finais": 250,
+      "bytes_pdf_final": 291785,
+      "paginas_e_tamanhos_preservados": true,
+      "todas_execucoes_aprovadas": true
+    },
+    "poucos_extensos": {
+      "tempo_referencia_s": 0.6080015000188723,
+      "tempo_final_s": 0.6328456010087393,
+      "variacao_tempo_percentual": 4.086190739512285,
+      "mediana_rss_referencia_mib": 87.29296875,
+      "mediana_rss_final_mib": 87.1875,
+      "paginas_finais": 246,
+      "bytes_pdf_final": 230141,
+      "paginas_e_tamanhos_preservados": true,
+      "todas_execucoes_aprovadas": true
+    }
+  },
+  "achados": [
+    {
+      "prioridade": "alta",
+      "local": "source/dtb_gerador.py:195",
+      "problema": "Reconhecimento de saída anterior apenas pelos nomes dos quatro arquivos permite sobrescrever entrada sintética com esse mesmo conjunto de nomes.",
+      "reproducao": "Criar capa válida e fabricante com Databook_Final.pdf e três arquivos de texto com os nomes de relatórios, sem conteúdo do gerador. Selecionar o fabricante como saída. O hash do PDF de entrada muda.",
+      "correcao_implementada_nesta_avaliacao": false
+    },
+    {
+      "prioridade": "media",
+      "local": "source/dtb_gerador.py:1098",
+      "problema": "Validação textual do rodapé não verifica sua localização.",
+      "reproducao": "PDF sintético de uma página contendo apenas a frase ÍNDICE - Página 1 de 1 no corpo, sem rodapé, é aprovado pelo validador.",
+      "correcao_implementada_nesta_avaliacao": false
+    }
+  ],
+  "verificacoes_adicionais": {
+    "cropbox_deslocado_rotacoes_aprovadas": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "assinaturas_publicas": {
+      "gerar_databook": "(root_dir: 'Path', output_dir: 'Path') -> 'Path'",
+      "validar_databook": "(final_pdf: 'str | Path', expected_total: 'int', index_start_0: 'int' = 0) -> 'bool'"
+    },
+    "sintaxe_python_3_10": true,
+    "git_diff_check": "aprovado"
+  },
+  "limitacoes": [
+    "PDFs de benchmark contêm somente texto simples; resultados não representam imagens ou CAD complexos.",
+    "Cinco repetições por versão e cenário, em processos novos e sem outra tarefa desta avaliação em paralelo; cache de disco e carga externa não controlados.",
+    "Pico RSS inclui imports e criação das entradas; não é memória incremental exclusiva da geração.",
+    "Referência anterior às refatorações estruturais, localizada pelo SHA256 do benchmark original.",
+    "Benchmark registra somente hash do arquivo principal; final_checks.json registra também os módulos auxiliares e testes.",
+    "Interface gráfica não foi operada manualmente; Windows e execução em Python 3.10 não foram verificados."
+  ],
+  "comandos_principais": [
+    "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B -m pytest -q -p no:cacheprovider --basetemp=/tmp/dtb_final_audit_tests",
+    "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B /tmp/dtb_final_reference/benchmarks/benchmark_dtb.py --repeticoes 5 --output benchmarks/final_reference.json",
+    "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B benchmarks/benchmark_dtb.py --repeticoes 5 --output benchmarks/final_evaluation.json",
+    "git diff --check"
+  ]
+}

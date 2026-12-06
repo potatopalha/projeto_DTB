@@ -85,11 +85,10 @@ def test_public_validator_rejects_missing_file(tmp_path):
     assert not validar_databook(tmp_path / "inexistente.pdf", expected_total=1)
 
 
-@pytest.mark.parametrize("destination", [".", "00_capa", "01_manuais", "04_documentos", "Fabricante Teste", "Fabricante Teste/subpasta"])
-def test_generation_rejects_output_in_input_folders(synthetic_databook, destination):
+def test_generation_rejects_output_equal_to_root(synthetic_databook):
     root, _ = synthetic_databook
     before = {p: sha256(p) for p in root.rglob("*") if p.is_file()}
-    output = root / destination
+    output = root
     existed = output.exists()
 
     with pytest.raises(ValueError, match="saída"):
@@ -112,21 +111,9 @@ def test_generation_can_repeat_in_dedicated_internal_output(tmp_path, pdf_factor
     assert validar_databook(final, expected_total=2, index_start_0=1)
 
 
-def test_generation_rejects_source_named_like_final_pdf(tmp_path, pdf_factory):
-    root = tmp_path / "entrada"
-    pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
-    original = pdf_factory(root / "Fabricante Teste" / FINAL_FILENAME, ["ORIGINAL"])
-    before = sha256(original)
-
-    with pytest.raises(ValueError, match="saída"):
-        gerar_databook(root, original.parent)
-
-    assert sha256(original) == before
-
-
 @pytest.mark.parametrize("filename", [FINAL_FILENAME, "Databook_Final.tmp.pdf", FAILURE_REPORT_FILENAME])
 @pytest.mark.parametrize("link_kind", ["symbolic", "hard"])
-def test_generation_rejects_output_links_to_inputs(tmp_path, pdf_factory, filename, link_kind):
+def test_generation_replaces_output_links_without_modifying_inputs(tmp_path, pdf_factory, filename, link_kind):
     root = tmp_path / "entrada"
     original = pdf_factory(root / "00_capa" / "capa.pdf", ["ORIGINAL"])
     before = sha256(original)
@@ -138,22 +125,24 @@ def test_generation_rejects_output_links_to_inputs(tmp_path, pdf_factory, filena
     else:
         os.link(original, target)
 
-    with pytest.raises(ValueError, match="saída"):
-        gerar_databook(root, output)
+    final = gerar_databook(root, output)
 
     assert sha256(original) == before
+    assert validar_databook(final, expected_total=2, index_start_0=1)
+    assert not target.is_symlink()
 
 
-def test_generation_rejects_external_final_without_reports(tmp_path, pdf_factory):
+def test_generation_replaces_external_final_without_reports(tmp_path, pdf_factory):
     root = tmp_path / "entrada"
     pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
     original = pdf_factory(tmp_path / "saida" / FINAL_FILENAME, ["ORIGINAL"])
     before = sha256(original)
 
-    with pytest.raises(ValueError, match="saída"):
-        gerar_databook(root, original.parent)
+    final = gerar_databook(root, original.parent)
 
-    assert sha256(original) == before
+    assert final == original
+    assert sha256(final) != before
+    assert validar_databook(final, expected_total=2, index_start_0=1)
 
 
 def test_generation_preserves_documents_with_tied_natural_keys(tmp_path, pdf_factory):
