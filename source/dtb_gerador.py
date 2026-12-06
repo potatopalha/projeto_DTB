@@ -997,8 +997,11 @@ def stamp_footer(base_pdf: Path, final_pdf: Path) -> int:
             y2 = min(height - 2.0, y1 + box_height)
             footer_rect = fitz.Rect(x1, y1, x2, y2)
 
+            # O layout usa a página exibida; a escrita exige coordenadas sem
+            # rotação. Converter a caixa e a origem mantém o rodapé no canto
+            # inferior direito, com texto horizontal após a rotação da página.
             page.draw_rect(
-                footer_rect,
+                footer_rect * page.derotation_matrix,
                 color=(1, 1, 1),
                 fill=(1, 1, 1),
                 width=0,
@@ -1010,10 +1013,11 @@ def stamp_footer(base_pdf: Path, final_pdf: Path) -> int:
             text_x = footer_rect.x1 - FOOTER_PADDING_X - text_width
             text_x = max(footer_rect.x0 + FOOTER_PADDING_X, text_x)
             page.insert_text(
-                (text_x, baseline_y),
+                fitz.Point(text_x, baseline_y) * page.derotation_matrix,
                 label,
                 fontname="helv",
                 fontsize=FOOTER_FONT_SIZE,
+                rotate=page.rotation,
                 color=(0, 0, 0),
                 overlay=True,
             )
