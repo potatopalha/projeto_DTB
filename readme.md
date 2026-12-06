@@ -217,3 +217,27 @@ python -m pytest -q tests/test_validation.py
 A suíte cobre a leitura da estrutura, ordenação, geração do PDF, índice,
 rodapé, relatórios, validação independente com PyMuPDF e `pypdf`, além do
 processamento dos argumentos da linha de comando.
+
+## Medição de desempenho com dados sintéticos
+
+Execute a partir da raiz do projeto:
+
+```bash
+./.venv/bin/python -B benchmarks/benchmark_dtb.py --repeticoes 3 --output /tmp/dtb-benchmark.json
+```
+
+O destino JSON deve ser novo. Sem `--output`, o relatório é exibido no
+terminal. O script não recebe pastas de entrada: cria e remove seus próprios
+PDFs sintéticos em diretórios temporários, sem acessar `data/raw/`.
+
+São comparados 240 documentos de uma página com quatro documentos de 60
+páginas, distribuídos entre quatro fabricantes, além da capa principal.
+Cada repetição usa um processo novo e verifica a validação final e os hashes
+das entradas. O relatório registra tempos por etapa, mediana e intervalo do
+tempo total, tamanhos dos PDFs base e final, versões e hash do código medido.
+
+O tempo exclui a criação das entradas; o pico RSS inclui imports, criação
+das entradas e processamento, abrangendo também memória das bibliotecas
+nativas. A memória é informada quando `resource` está disponível. Os PDFs
+contêm apenas texto simples; os resultados não representam documentos com
+imagens ou desenhos complexos, e o cache de disco não é controlado.
