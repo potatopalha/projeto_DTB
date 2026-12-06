@@ -188,6 +188,13 @@ As pastas de teste devem ser temporárias ou conter apenas documentos
 sintéticos pequenos. Arquivos gerados e documentos reais não devem ser
 versionados.
 
+O ponto de entrada continua sendo `source/dtb_gerador.py`, que mantém as
+funções públicas de geração e validação. A janela Tkinter fica em
+`source/dtb_gui.py` e recebe a função de geração como dependência. O módulo
+`source/dtb_progress.py` contém os callbacks por contexto de execução e a
+adaptação dos logs para a fila da interface. Os contadores da varredura são
+criados por chamada; não são compartilhados entre execuções.
+
 ## Execução dos testes
 
 Os testes usam apenas PDFs sintéticos criados durante a execução em diretórios
