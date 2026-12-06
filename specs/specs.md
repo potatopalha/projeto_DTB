@@ -74,6 +74,13 @@ Deve existir e conter a pasta obrigatória `00_capa`.
 A comparação dos nomes das pastas é case-insensitive. A busca considera
 somente o primeiro nível.
 
+Mais de uma pasta correspondente à mesma seção reservada (`00_capa`,
+`01_manuais`, `02_projetos` ou `03_ensaios`), após normalização de espaços e
+maiúsculas/minúsculas, constitui estrutura ambígua e causa falha fatal.
+
+Empates na ordenação natural são resolvidos pelo caminho textual em
+casefold e, depois, pelo caminho textual original, em ordem lexicográfica.
+
 ### Arquivos aceitos
 
 Somente arquivos cuja extensão seja `.pdf`, sem distinção entre maiúsculas e
@@ -119,6 +126,22 @@ Validacao_Databook.txt
 
 O arquivo final deve conter o índice e o rodapé `Página X de Y`.
 
+### Proteção da pasta de saída
+
+A saída deve ser exclusiva para os resultados. Não pode coincidir com a
+raiz, ocupar uma seção reservada ou `04_*`, nem ficar em subpastas internas
+da estrutura de entrada. Dentro da raiz, deve ser uma subpasta direta,
+vazia ou contendo somente os quatro arquivos de saída.
+
+Um `Databook_Final.pdf` existente só pode ser substituído quando os três
+relatórios também existirem, identificando uma saída anterior. Arquivos de
+saída, incluindo `Databook_Final.tmp.pdf`, não podem ser links simbólicos
+nem arquivos com múltiplos links físicos. Destinos inseguros causam
+`ValueError` antes da criação da pasta ou gravação de arquivos.
+
+A varredura exclui a pasta de saída pelo caminho resolvido, sem excluir
+fabricantes apenas por terem o mesmo nome de uma saída externa.
+
 ## 8. Regras de falha
 
 - Pasta raiz inexistente: falha fatal.
@@ -145,7 +168,8 @@ Uma execução válida deve garantir que:
 - O arquivo final seja legível por PyMuPDF e `pypdf`.
 - Todas as páginas tenham dimensões válidas.
 - O índice seja detectável no PDF final.
-- O rodapé seja detectável nas páginas amostradas.
+- O rodapé completo `Página X de Y` seja detectável nas páginas amostradas,
+  com X igual à posição da página e Y igual ao total efetivo do PDF.
 - Os documentos não identificados sejam preservados e relatados.
 
 ## 10. Interfaces públicas

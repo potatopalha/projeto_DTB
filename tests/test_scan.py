@@ -91,3 +91,43 @@ def test_scan_fails_when_no_valid_pdf_exists_anywhere(tmp_path):
 
     with pytest.raises(RuntimeError, match="não contém nenhum PDF válido"):
         scan_structure(root, tmp_path / "saida")
+
+
+def test_external_output_does_not_hide_manufacturer_with_same_name(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["capa"])
+    pdf_factory(root / "Fabricante Teste" / "(M) Documento.pdf", ["documento"])
+
+    result = scan_structure(root, tmp_path / "externa" / "Fabricante Teste")
+
+    assert [group.name for group in result.manufacturers] == ["Fabricante Teste"]
+
+
+def test_scan_excludes_actual_output_but_keeps_distinct_case_variant(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["capa"])
+    output = root / "SAIDA"
+    pdf_factory(output / "anterior.pdf", ["saída anterior"])
+    manufacturer = root / "saida"
+    manufacturer.mkdir(exist_ok=True)
+    if manufacturer.samefile(output):
+        pytest.skip("Sistema de arquivos não diferencia maiúsculas e minúsculas")
+    pdf_factory(manufacturer / "(M) Documento.pdf", ["documento"])
+
+    result = scan_structure(root, output)
+
+    assert [group.name for group in result.manufacturers] == ["saida"]
+
+
+@pytest.mark.parametrize("folder", ["00_capa", "01_manuais", "02_projetos", "03_ensaios"])
+def test_scan_rejects_ambiguous_reserved_folders(tmp_path, pdf_factory, folder):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["capa"])
+    (root / folder).mkdir(exist_ok=True)
+    other = root / folder.upper()
+    other.mkdir(exist_ok=True)
+    if other.samefile(root / folder):
+        pytest.skip("Sistema de arquivos não diferencia maiúsculas e minúsculas")
+
+    with pytest.raises(ValueError, match="ambígua"):
+        scan_structure(root, tmp_path / "saida")

@@ -157,11 +157,11 @@ class ScanResult:
 # UTILITÁRIOS
 # =============================================================================
 
-def natural_sort_key(value: str | Path) -> list[object]:
+def natural_sort_key(value: str | Path) -> tuple[list[object], str, str]:
     """Ordena strings de forma natural: arquivo2 vem antes de arquivo10."""
     text = str(value).casefold()
     parts = re.split(r"(\d+)", text)
-    return [int(part) if part.isdigit() else part for part in parts]
+    return ([int(part) if part.isdigit() else part for part in parts], text, str(value))
 
 
 def clean_text(text: str) -> str:
@@ -204,10 +204,37 @@ def normalize_folder_name(name: str) -> str:
 
 def find_folder_case_insensitive(root: Path, folder_name: str) -> Path | None:
     target = normalize_folder_name(folder_name)
-    for child in root.iterdir():
-        if child.is_dir() and normalize_folder_name(child.name) == target:
-            return child
-    return None
+    matches = [child for child in root.iterdir()
+               if child.is_dir() and normalize_folder_name(child.name) == target]
+    if len(matches) > 1:
+        raise ValueError("Estrutura ambígua: mais de uma pasta corresponde à mesma seção reservada.")
+    return matches[0] if matches else None
+
+
+def validate_output_directory(root: Path, output_dir: Path) -> None:
+    """Recusa destinos que possam sobrescrever documentos de entrada."""
+    root, output_dir = root.resolve(), output_dir.resolve()
+    artifacts = {FINAL_FILENAME, FAILURE_REPORT_FILENAME,
+                 UNIDENTIFIED_REPORT_FILENAME, VALIDATION_REPORT_FILENAME}
+    if output_dir == root:
+        raise ValueError("A pasta de saída deve ser diferente da pasta raiz.")
+    if output_dir.is_relative_to(root):
+        relative = output_dir.relative_to(root)
+        name = normalize_folder_name(relative.parts[0])
+        if len(relative.parts) != 1 or name in SPECIAL_FOLDERS or name.startswith(OPTIONAL_PREFIX):
+            raise ValueError("A pasta de saída não pode ocupar uma seção de entrada ou subpasta interna.")
+        if output_dir.is_dir() and any(
+            not item.is_file() or item.name not in artifacts for item in output_dir.iterdir()
+        ):
+            raise ValueError("A pasta de saída contém arquivos de entrada; escolha uma pasta exclusiva.")
+    for filename in artifacts | {Path(FINAL_FILENAME).with_suffix('.tmp.pdf').name}:
+        target = output_dir / filename
+        if target.is_symlink() or (target.is_file() and target.stat().st_nlink > 1):
+            raise ValueError("Um arquivo de saída é um link; escolha uma pasta exclusiva sem links.")
+    if (output_dir / FINAL_FILENAME).exists() and not all(
+        (output_dir / filename).is_file() for filename in artifacts
+    ):
+        raise ValueError("A pasta de saída contém um PDF sem o conjunto de relatórios de uma saída anterior.")
 
 
 def is_pdf(path: Path) -> bool:
@@ -367,6 +394,10 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
     if not root.exists() or not root.is_dir():
         raise FileNotFoundError(f"Pasta raiz não encontrada: {root}")
 
+    # Detectar ambiguidades antes de ler PDFs de qualquer seção.
+    for folder_name in SPECIAL_FOLDERS:
+        find_folder_case_insensitive(root, folder_name)
+
     result = ScanResult(
         root=root,
         cover_files=[],
@@ -430,6 +461,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
             child
             for child in root.iterdir()
             if child.is_dir() and child.name.casefold().startswith(OPTIONAL_PREFIX.casefold())
+            and child.resolve() != output_dir.resolve()
         ],
         key=natural_sort_key,
     )
@@ -452,7 +484,6 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
         normalize_folder_name("03_ensaios"),
     }
     reserved_names.update(normalize_folder_name(d.name) for d in extra_dirs)
-    reserved_names.add(normalize_folder_name(output_dir.name))
 
     # Todo diretório restante no primeiro nível é fabricante. Ordenação
     # alfabética/natural para obter uma montagem determinística.
@@ -462,6 +493,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
             for child in root.iterdir()
             if child.is_dir()
             and normalize_folder_name(child.name) not in reserved_names
+            and child.resolve() != output_dir.resolve()
         ],
         key=natural_sort_key,
     )
@@ -1113,7 +1145,8 @@ def validate_final_pdf(final_pdf: Path, expected_total: int, index_start_0: int)
             footer_ok = True
             for idx in sample_indices:
                 text = doc[idx].get_text("text")
-                if "Página" not in text or "de" not in text:
+                expected_footer = rf"(?<!\w)Página\s+{idx + 1}\s+de\s+{actual_total}(?!\w)"
+                if re.search(expected_footer, text) is None:
                     footer_ok = False
                     statuses.append(
                         f"[REPROVADO] Rodapé não localizado na página {idx + 1}."
@@ -1194,6 +1227,7 @@ def gerar_databook(root_dir: Path, output_dir: Path) -> Path:
     global _SCAN_FILES_TOTAL, _SCAN_FILES_DONE
     root_dir = root_dir.resolve()
     output_dir = output_dir.resolve()
+    validate_output_directory(root_dir, output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     _SCAN_FILES_DONE = 0
     _SCAN_FILES_TOTAL = 0

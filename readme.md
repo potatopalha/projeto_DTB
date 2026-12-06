@@ -84,6 +84,10 @@ antes das seções de fabricantes.
 
 O programa não percorre subpastas internas.
 
+Pastas reservadas duplicadas, como `00_capa` e `00_CAPA`, causam erro de
+estrutura ambígua. Empates na ordenação natural são resolvidos pelo caminho
+em casefold e, depois, pelo caminho original em ordem lexicográfica.
+
 ## Nome dos documentos de fabricantes
 
 O formato recomendado é:
@@ -138,6 +142,18 @@ Na pasta de saída são criados:
   identificação.
 - `Validacao_Databook.txt`: resultado das validações estruturais.
 
+Use uma pasta exclusiva para saída. Dentro da raiz, ela deve ser uma
+subpasta direta, como `SAIDA`, vazia ou contendo somente os quatro arquivos
+acima. A raiz, seções reservadas, pastas `04_*` e subpastas internas não
+podem ser usadas como saída. Fabricantes não são excluídos apenas por terem
+o mesmo nome de uma saída localizada fora da raiz.
+
+Para repetir a geração e substituir um PDF final existente, os três
+relatórios da execução anterior também devem estar presentes. Sem esse
+conjunto, escolha uma nova pasta vazia. Links simbólicos ou físicos nos
+arquivos de saída, inclusive no temporário `Databook_Final.tmp.pdf`, são
+recusados antes de gravar arquivos.
+
 ## Ordem do PDF final
 
 1. Capa principal.
@@ -158,7 +174,8 @@ O programa verifica se:
 - As páginas têm dimensões válidas.
 - O índice está presente.
 - Páginas de amostra podem ser renderizadas.
-- O rodapé de paginação está presente nas páginas amostradas.
+- O rodapé completo `Página X de Y` está presente nas páginas amostradas,
+  com número da página e total corretos.
 - O PDF também pode ser lido pelo `pypdf`.
 
 ## Desenvolvimento seguro

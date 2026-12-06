@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 
 import fitz
+import pytest
 from pypdf import PdfReader
 
 from dtb_gerador import (
@@ -81,3 +83,89 @@ def test_public_validator_rejects_wrong_page_count(synthetic_databook):
 
 def test_public_validator_rejects_missing_file(tmp_path):
     assert not validar_databook(tmp_path / "inexistente.pdf", expected_total=1)
+
+
+@pytest.mark.parametrize("destination", [".", "00_capa", "01_manuais", "04_documentos", "Fabricante Teste", "Fabricante Teste/subpasta"])
+def test_generation_rejects_output_in_input_folders(synthetic_databook, destination):
+    root, _ = synthetic_databook
+    before = {p: sha256(p) for p in root.rglob("*") if p.is_file()}
+    output = root / destination
+    existed = output.exists()
+
+    with pytest.raises(ValueError, match="saída"):
+        gerar_databook(root, output)
+
+    assert {p: sha256(p) for p in root.rglob("*") if p.is_file()} == before
+    assert output.exists() == existed
+
+
+def test_generation_can_repeat_in_dedicated_internal_output(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    cover = pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
+    before = sha256(cover)
+    output = root / "SAIDA"
+
+    gerar_databook(root, output)
+    final = gerar_databook(root, output)
+
+    assert sha256(cover) == before
+    assert validar_databook(final, expected_total=2, index_start_0=1)
+
+
+def test_generation_rejects_source_named_like_final_pdf(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
+    original = pdf_factory(root / "Fabricante Teste" / FINAL_FILENAME, ["ORIGINAL"])
+    before = sha256(original)
+
+    with pytest.raises(ValueError, match="saída"):
+        gerar_databook(root, original.parent)
+
+    assert sha256(original) == before
+
+
+@pytest.mark.parametrize("filename", [FINAL_FILENAME, "Databook_Final.tmp.pdf", FAILURE_REPORT_FILENAME])
+@pytest.mark.parametrize("link_kind", ["symbolic", "hard"])
+def test_generation_rejects_output_links_to_inputs(tmp_path, pdf_factory, filename, link_kind):
+    root = tmp_path / "entrada"
+    original = pdf_factory(root / "00_capa" / "capa.pdf", ["ORIGINAL"])
+    before = sha256(original)
+    output = tmp_path / "saida"
+    output.mkdir()
+    target = output / filename
+    if link_kind == "symbolic":
+        target.symlink_to(original)
+    else:
+        os.link(original, target)
+
+    with pytest.raises(ValueError, match="saída"):
+        gerar_databook(root, output)
+
+    assert sha256(original) == before
+
+
+def test_generation_rejects_external_final_without_reports(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
+    original = pdf_factory(tmp_path / "saida" / FINAL_FILENAME, ["ORIGINAL"])
+    before = sha256(original)
+
+    with pytest.raises(ValueError, match="saída"):
+        gerar_databook(root, original.parent)
+
+    assert sha256(original) == before
+
+
+def test_generation_preserves_documents_with_tied_natural_keys(tmp_path, pdf_factory):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
+    for name in ["arquivo1.pdf", "arquivo01.pdf", "ARQUIVO1.pdf"]:
+        pdf_factory(root / "01_manuais" / name, [name])
+
+    final = gerar_databook(root, tmp_path / "saida")
+
+    with fitz.open(final) as doc:
+        assert doc.page_count == 5
+        assert [doc[i].get_text().splitlines()[0] for i in range(2, 5)] == [
+            "arquivo01.pdf", "ARQUIVO1.pdf", "arquivo1.pdf",
+        ]

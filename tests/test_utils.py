@@ -20,6 +20,14 @@ def test_natural_sort_orders_numeric_parts_before_larger_numbers():
     ]
 
 
+def test_natural_sort_breaks_ties_independently_of_input_order():
+    values = ["arquivo1.pdf", "arquivo01.pdf", "ARQUIVO1.pdf"]
+    expected = ["arquivo01.pdf", "ARQUIVO1.pdf", "arquivo1.pdf"]
+
+    assert sorted(values, key=natural_sort_key) == expected
+    assert sorted(reversed(values), key=natural_sort_key) == expected
+
+
 def test_text_cleaning_normalizes_whitespace_and_description_separators():
     assert clean_text("  texto\n com\t espaços  ") == "texto com espaços"
     assert clean_description("  -_: Descrição fictícia") == "Descrição fictícia"

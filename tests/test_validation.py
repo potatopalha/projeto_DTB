@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import fitz
+import pytest
 
 from dtb_gerador import validate_final_pdf
 from conftest import create_pdf
@@ -41,3 +42,13 @@ def test_validate_final_pdf_rejects_wrong_page_count(tmp_path, pdf_factory):
 
     assert not ok
     assert any("Páginas:" in line and "REPROVADO" in line for line in statuses)
+
+
+@pytest.mark.parametrize("label", ["Página de exemplo", "Página 2 de 1", "Página 1 de 9", "Página 1 de 10"])
+def test_validator_rejects_incorrect_footer(tmp_path, pdf_factory, label):
+    final = pdf_factory(tmp_path / "final.pdf", [f"ÍNDICE - {label}"])
+
+    ok, statuses = validate_final_pdf(final, expected_total=1, index_start_0=0)
+
+    assert not ok
+    assert any("Rodapé" in line and "REPROVADO" in line for line in statuses)
