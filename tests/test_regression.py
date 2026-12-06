@@ -135,3 +135,59 @@ def test_index_nonconvergence_stops_generation(tmp_path, pdf_factory, monkeypatc
     assert len(attempts) == dtb.MAX_INDEX_ITERATIONS
     assert not (output / dtb.FINAL_FILENAME).exists()
     assert sha256(source) == before
+
+
+def test_index_rejects_loss_of_stability_in_final_verification(tmp_path, pdf_factory, monkeypatch):
+    root, output = tmp_path / "entrada", tmp_path / "saida"
+    source = pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA"])
+    before = sha256(source)
+    results = iter([1, 2])
+
+    def changing_index(path, scan, starts, font_regular, font_bold):
+        pages = next(results)
+        pdf_factory(path, ["ÍNDICE"] * pages)
+        return pages
+
+    monkeypatch.setattr(dtb, "generate_index_pdf", changing_index)
+    with pytest.raises(RuntimeError, match="deixou de ser estável"):
+        dtb.gerar_databook(root, output)
+    assert not (output / dtb.FINAL_FILENAME).exists()
+    assert sha256(source) == before
+
+
+@pytest.mark.parametrize("index_pages", [1, 3])
+@pytest.mark.parametrize("with_sections", [False, True])
+def test_calculated_positions_match_assembled_pages(tmp_path, pdf_factory, index_pages, with_sections):
+    root, output = tmp_path / "entrada", tmp_path / "saida"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["CAPA A", "CAPA B"])
+    expected = ["CAPA A", "CAPA B"] + ["ÍNDICE"] * index_pages
+    expected_starts = {}
+
+    def add_document(folder, filename, contents):
+        path = pdf_factory(root / folder / filename, contents)
+        expected_starts[str(path)] = len(expected) + 1
+        expected.extend(contents)
+
+    if with_sections:
+        for folder, label in [
+            ("01_manuais", "MANUAL"), ("02_projetos", "PROJETO"),
+            ("03_ensaios", "ENSAIO"), ("04_documentos", "ADICIONAL"),
+        ]:
+            add_document(folder, "documento.pdf", [f"{label} A", f"{label} B"])
+    covers = {}
+    for number in [2, 10]:
+        manufacturer = f"Fabricante Teste {number}"
+        label = f"DIVISORIA {number}"
+        covers[manufacturer] = pdf_factory(tmp_path / f"divisoria{number}.pdf", [label])
+        expected.append(label)
+        add_document(manufacturer, "(MOD) Documento.pdf", [f"FABRICANTE {number} A", f"FABRICANTE {number} B"])
+    index = pdf_factory(tmp_path / "indice.pdf", ["ÍNDICE"] * index_pages)
+    scan = dtb.scan_structure(root, output)
+
+    starts, total = dtb.calculate_page_starts(scan, index_pages)
+    assembled = dtb.assemble_base_pdf(scan, index, covers, tmp_path / "base.pdf")
+
+    assert starts == expected_starts
+    assert total == assembled == len(expected)
+    with fitz.open(tmp_path / "base.pdf") as document:
+        assert [page.get_text().strip() for page in document] == expected

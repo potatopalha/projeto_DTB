@@ -46,6 +46,8 @@ relatar a divergência e pedir autorização do usuário para decidir se ela dev
 - Manter mensagens e relatórios compreensíveis em português.
 - Qualquer informação faltante no prompt necessária para execução de uma tarefa deve
   ser solicitada ao usuário, bem como qualquer dúvida que o agente de IA tiver.
+- Os testes existentes devem continuar reproduzíveis e funcionar como uma
+  referência estável. Não devemos mudar suas expectativas apenas para fazer uma refatoração passar.
 
 ## Fluxo obrigatório de trabalho
 

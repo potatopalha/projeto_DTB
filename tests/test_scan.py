@@ -131,3 +131,47 @@ def test_scan_rejects_ambiguous_reserved_folders(tmp_path, pdf_factory, folder):
 
     with pytest.raises(ValueError, match="ambígua"):
         scan_structure(root, tmp_path / "saida")
+
+
+def test_scan_reuses_listings_without_recursion_and_refreshes_next_run(tmp_path, pdf_factory, monkeypatch):
+    root = tmp_path / "entrada"
+    output = root / "SAIDA"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["capa"])
+    pdf_factory(root / "01_manuais" / "manual1.pdf", ["manual"])
+    nested = root / "01_manuais" / "subpasta"
+    pdf_factory(nested / "interno.pdf", ["não incluir"])
+    pdf_factory(output / "anterior.pdf", ["não incluir"])
+    original_iterdir = Path.iterdir
+    visits = {}
+
+    def count_listing(folder):
+        assert folder not in (nested, output), "Subpasta interna ou saída foi percorrida"
+        visits[folder] = visits.get(folder, 0) + 1
+        return original_iterdir(folder)
+
+    monkeypatch.setattr(Path, "iterdir", count_listing)
+    first = scan_structure(root, output)
+    assert len(first.manuals) == 1
+    assert visits == {root: 1, root / "00_capa": 1, root / "01_manuais": 1}
+
+    pdf_factory(root / "01_manuais" / "manual2.pdf", ["novo manual"])
+    second = scan_structure(root, output)
+    assert len(second.manuals) == 2
+    assert set(visits.values()) == {2}
+
+
+def test_scan_propagates_directory_read_errors(tmp_path, pdf_factory, monkeypatch):
+    root = tmp_path / "entrada"
+    pdf_factory(root / "00_capa" / "capa.pdf", ["capa"])
+    restricted = root / "Fabricante Teste"
+    restricted.mkdir()
+    original_iterdir = Path.iterdir
+
+    def unreadable(folder):
+        if folder == restricted:
+            raise PermissionError("Falha sintética de leitura")
+        return original_iterdir(folder)
+
+    monkeypatch.setattr(Path, "iterdir", unreadable)
+    with pytest.raises(PermissionError, match="Falha sintética"):
+        scan_structure(root, tmp_path / "saida")

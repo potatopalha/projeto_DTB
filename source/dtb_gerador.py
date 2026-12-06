@@ -12,7 +12,7 @@ import threading
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Iterable, Sequence
+from typing import Callable, Iterable, Literal, Sequence
 from xml.sax.saxutils import escape as xml_escape
 
 import pymupdf as fitz  # PyMuPDF: API atual, sem o aviso de depreciação
@@ -349,12 +349,14 @@ def scan_pdf_folder(
     non_pdf: list[Path],
     unidentified: list[tuple[Path, str]],
     manufacturer: str | None = None,
+    *,
+    entries: Sequence[Path] | None = None,
 ) -> list[PdfInfo]:
     """Lê uma pasta de PDFs em ordem natural."""
     if folder is None:
         return []
 
-    files = sorted(folder.iterdir(), key=natural_sort_key)
+    files = sorted(folder.iterdir(), key=natural_sort_key) if entries is None else entries
     result: list[PdfInfo] = []
 
     global _SCAN_FILES_DONE
@@ -394,9 +396,15 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
     if not root.exists() or not root.is_dir():
         raise FileNotFoundError(f"Pasta raiz não encontrada: {root}")
 
-    # Detectar ambiguidades antes de ler PDFs de qualquer seção.
-    for folder_name in SPECIAL_FOLDERS:
-        find_folder_case_insensitive(root, folder_name)
+    children = sorted(root.iterdir(), key=natural_sort_key)
+    directories = [child for child in children if child.is_dir()]
+    special_dirs: dict[str, Path] = {}
+    for folder in directories:
+        name = normalize_folder_name(folder.name)
+        if name in SPECIAL_FOLDERS:
+            if name in special_dirs:
+                raise ValueError("Estrutura ambígua: mais de uma pasta corresponde à mesma seção reservada.")
+            special_dirs[name] = folder
 
     result = ScanResult(
         root=root,
@@ -410,9 +418,19 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
 
     # Pasta 00_capa: espera-se uma capa, mas todas as PDFs encontrados são
     # inseridos em ordem natural para evitar perda acidental de conteúdo.
-    cover_dir = find_folder_case_insensitive(root, "00_capa")
+    cover_dir = special_dirs.get("00_capa")
     if cover_dir is None:
         raise FileNotFoundError("A pasta obrigatória '00_capa' não foi encontrada.")
+
+    # Reutilizar as listagens para progresso e processamento, sem descer
+    # para subpastas internas ou incluir a saída entre os fabricantes.
+    resolved_output = output_dir.resolve()
+    input_dirs = [folder for folder in directories
+                  if folder.resolve() != resolved_output or folder in special_dirs.values()]
+    folder_entries = {folder: sorted(folder.iterdir(), key=natural_sort_key) for folder in input_dirs}
+    global _SCAN_FILES_TOTAL, _SCAN_FILES_DONE
+    _SCAN_FILES_TOTAL = sum(len(entries) for entries in folder_entries.values())
+    _SCAN_FILES_DONE = 0
 
     result.cover_files = scan_pdf_folder(
         cover_dir,
@@ -422,6 +440,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
         result.ignored_non_pdf,
         result.unidentified,
         manufacturer=None,
+        entries=folder_entries[cover_dir],
     )
     if not result.cover_files:
         raise RuntimeError("A pasta '00_capa' não contém nenhum PDF válido.")
@@ -436,7 +455,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
         ("02_projetos", "projects", SPECIAL_FOLDERS["02_projetos"]),
         ("03_ensaios", "tests", SPECIAL_FOLDERS["03_ensaios"]),
     ]:
-        folder = find_folder_case_insensitive(root, folder_key)
+        folder = special_dirs.get(folder_key)
         if folder is None:
             print(f"[AVISO] Pasta opcional/vazia não encontrada: {folder_key}")
             setattr(result, destination_attr, [])
@@ -451,20 +470,14 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
                     result.failed_pdfs,
                     result.ignored_non_pdf,
                     result.unidentified,
+                    entries=folder_entries[folder],
                 ),
             )
 
     # 04_X: qualquer pasta que comece por 04_ é considerada documento adicional
     # antes dos fabricantes. Isso mantém a solução flexível sem criar níveis extras.
-    extra_dirs = sorted(
-        [
-            child
-            for child in root.iterdir()
-            if child.is_dir() and child.name.casefold().startswith(OPTIONAL_PREFIX.casefold())
-            and child.resolve() != output_dir.resolve()
-        ],
-        key=natural_sort_key,
-    )
+    extra_dirs = [child for child in input_dirs
+                  if child.name.casefold().startswith(OPTIONAL_PREFIX.casefold())]
     for extra_dir in extra_dirs:
         result.extras.extend(
             scan_pdf_folder(
@@ -474,6 +487,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
                 result.failed_pdfs,
                 result.ignored_non_pdf,
                 result.unidentified,
+                entries=folder_entries[extra_dir],
             )
         )
 
@@ -487,16 +501,8 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
 
     # Todo diretório restante no primeiro nível é fabricante. Ordenação
     # alfabética/natural para obter uma montagem determinística.
-    manufacturer_dirs = sorted(
-        [
-            child
-            for child in root.iterdir()
-            if child.is_dir()
-            and normalize_folder_name(child.name) not in reserved_names
-            and child.resolve() != output_dir.resolve()
-        ],
-        key=natural_sort_key,
-    )
+    manufacturer_dirs = [child for child in input_dirs
+                         if normalize_folder_name(child.name) not in reserved_names]
 
     for manufacturer_dir in manufacturer_dirs:
         pdfs = scan_pdf_folder(
@@ -507,6 +513,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
             result.ignored_non_pdf,
             result.unidentified,
             manufacturer=clean_text(manufacturer_dir.name),
+            entries=folder_entries[manufacturer_dir],
         )
         if not pdfs:
             print(
@@ -519,7 +526,7 @@ def scan_structure(root: Path, output_dir: Path) -> ScanResult:
         )
 
     # PDFs diretamente na raiz são documentos fora da estrutura definida.
-    for child in sorted(root.iterdir(), key=natural_sort_key):
+    for child in children:
         if child.is_file() and is_pdf(child):
             result.failed_pdfs.append(
                 (child, "PDF encontrado diretamente na raiz; a estrutura esperada usa subpastas.")
@@ -639,48 +646,62 @@ def build_index_story(scan: ScanResult, start_pages: dict[str, int],
 
     story: list[object] = [Paragraph("ÍNDICE", title_style)]
 
+    cell_styles: dict[tuple, ParagraphStyle] = {}
+
+    def cell(text: str, font: str, size: float, leading: float,
+             align: int = TA_LEFT, bold: bool = False) -> Paragraph:
+        key = (font, size, leading, align)
+        style = cell_styles.get(key)
+        if style is None:
+            result = paragraph(text, font, size, leading, align, bold=bold)
+            cell_styles[key] = result.style
+            return result
+        return Paragraph(xml_text(text), style)
+
+    table_style = TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E9EEF5")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
+        ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#C9CED6")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+    ])
+
     def special_table(items: Sequence[PdfInfo]) -> LongTable:
         data = [[
-            paragraph("Nº", font_bold, 7.2, 8.5, TA_CENTER, bold=True),
-            paragraph("DOCUMENTO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
-            paragraph("PÁG.", font_bold, 7.2, 8.5, TA_RIGHT, bold=True),
+            cell("Nº", font_bold, 7.2, 8.5, TA_CENTER, bold=True),
+            cell("DOCUMENTO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
+            cell("PÁG.", font_bold, 7.2, 8.5, TA_RIGHT, bold=True),
         ]]
         for idx, item in enumerate(items, start=1):
             page = start_pages[str(item.path)]
             data.append([
-                paragraph(f"{idx:02d}", font_regular, 7.2, 8.5, TA_CENTER),
-                paragraph(Path(item.path).stem, font_regular, 7.2, 8.5),
-                paragraph(str(page), font_regular, 7.2, 8.5, TA_RIGHT),
+                cell(f"{idx:02d}", font_regular, 7.2, 8.5, TA_CENTER),
+                cell(Path(item.path).stem, font_regular, 7.2, 8.5),
+                cell(str(page), font_regular, 7.2, 8.5, TA_RIGHT),
             ])
         table = LongTable(data, colWidths=[13 * mm, 157 * mm, 15 * mm], repeatRows=1,
                           hAlign="LEFT")
-        table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E9EEF5")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
-            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#C9CED6")),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 3),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-            ("TOPPADDING", (0, 0), (-1, -1), 2),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-        ]))
+        table.setStyle(table_style)
         return table
 
     def manufacturer_table(group: ManufacturerGroup) -> LongTable:
         data = [[
-            paragraph("Nº", font_bold, 7.2, 8.5, TA_CENTER, bold=True),
-            paragraph("MODELO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
-            paragraph("DESCRIÇÃO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
-            paragraph("PÁG.", font_bold, 7.2, 8.5, TA_RIGHT, bold=True),
+            cell("Nº", font_bold, 7.2, 8.5, TA_CENTER, bold=True),
+            cell("MODELO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
+            cell("DESCRIÇÃO", font_bold, 7.2, 8.5, TA_LEFT, bold=True),
+            cell("PÁG.", font_bold, 7.2, 8.5, TA_RIGHT, bold=True),
         ]]
         for idx, item in enumerate(group.files, start=1):
             page = start_pages[str(item.path)]
             data.append([
-                paragraph(str(idx), font_regular, 7.2, 8.5, TA_CENTER),
-                paragraph(item.model, font_regular, 7.2, 8.5),
-                paragraph(item.description, font_regular, 7.2, 8.5),
-                paragraph(str(page), font_regular, 7.2, 8.5, TA_RIGHT),
+                cell(str(idx), font_regular, 7.2, 8.5, TA_CENTER),
+                cell(item.model, font_regular, 7.2, 8.5),
+                cell(item.description, font_regular, 7.2, 8.5),
+                cell(str(page), font_regular, 7.2, 8.5, TA_RIGHT),
             ])
         table = LongTable(
             data,
@@ -688,17 +709,7 @@ def build_index_story(scan: ScanResult, start_pages: dict[str, int],
             repeatRows=1,
             hAlign="LEFT",
         )
-        table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E9EEF5")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#1F3A5F")),
-            ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#C9CED6")),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 3),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-            ("TOPPADDING", (0, 0), (-1, -1), 2),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-        ]))
+        table.setStyle(table_style)
         return table
 
     sections: list[tuple[str, list[PdfInfo]]] = [
@@ -757,6 +768,28 @@ def generate_index_pdf(path: Path, scan: ScanResult, start_pages: dict[str, int]
 # CÁLCULO DE PÁGINAS / OFFSET
 # =============================================================================
 
+@dataclass(frozen=True)
+class _AssemblyEntry:
+    kind: Literal["cover", "index", "document", "manufacturer_cover"]
+    pages: int
+    pdf: PdfInfo | None = None
+    manufacturer: str | None = None
+
+
+def _iter_assembly_entries(scan: ScanResult, index_pages: int) -> Iterable[_AssemblyEntry]:
+    """Define a sequência compartilhada pelo cálculo de páginas e montagem."""
+    for item in scan.cover_files:
+        yield _AssemblyEntry("cover", item.pages, pdf=item)
+    yield _AssemblyEntry("index", index_pages)
+    for section in (scan.manuals, scan.projects, scan.tests, scan.extras):
+        for item in section:
+            yield _AssemblyEntry("document", item.pages, pdf=item)
+    for group in scan.manufacturers:
+        yield _AssemblyEntry("manufacturer_cover", 1, manufacturer=group.name)
+        for item in group.files:
+            yield _AssemblyEntry("document", item.pages, pdf=item)
+
+
 def calculate_page_starts(scan: ScanResult, index_pages: int) -> tuple[dict[str, int], int]:
     """
     Calcula a página inicial 1-based de cada PDF no Databook final.
@@ -768,41 +801,11 @@ def calculate_page_starts(scan: ScanResult, index_pages: int) -> tuple[dict[str,
     current_page = 0
     starts: dict[str, int] = {}
 
-    # Capa principal.
-    current_page += sum(item.pages for item in scan.cover_files)
-
-    # Índice.
-    current_page += index_pages
-
-    # Seções especiais.
-    for item in scan.manuals:
-        current_page += 1
-        starts[str(item.path)] = current_page
-        current_page += item.pages - 1
-
-    for item in scan.projects:
-        current_page += 1
-        starts[str(item.path)] = current_page
-        current_page += item.pages - 1
-
-    for item in scan.tests:
-        current_page += 1
-        starts[str(item.path)] = current_page
-        current_page += item.pages - 1
-
-    for item in scan.extras:
-        current_page += 1
-        starts[str(item.path)] = current_page
-        current_page += item.pages - 1
-
-    # Fabricantes.
-    for group in scan.manufacturers:
-        # Capa gerada do fabricante.
-        current_page += 1
-        for item in group.files:
-            current_page += 1
-            starts[str(item.path)] = current_page
-            current_page += item.pages - 1
+    for entry in _iter_assembly_entries(scan, index_pages):
+        if entry.kind == "document":
+            assert entry.pdf is not None
+            starts[str(entry.pdf.path)] = current_page + 1
+        current_page += entry.pages
 
     return starts, current_page
 
@@ -811,9 +814,6 @@ def stabilize_index(scan: ScanResult, temp_dir: Path,
                     font_regular: str, font_bold: str) -> tuple[Path, int, dict[str, int], int]:
     """Resolve iterativamente o número de páginas do índice até estabilizar."""
     assumed_index_pages = 1
-    last_pdf: Path | None = None
-    final_starts: dict[str, int] = {}
-    final_total = 0
 
     for iteration in range(1, MAX_INDEX_ITERATIONS + 1):
         report_progress(13 + min(6, iteration) * 1.0, f"Calculando o índice (iteração {iteration})...")
@@ -829,12 +829,9 @@ def stabilize_index(scan: ScanResult, temp_dir: Path,
         )
 
         if actual_index_pages == assumed_index_pages:
-            final_starts, final_total = starts, theoretical_total
-            last_pdf = index_pdf
             break
 
         assumed_index_pages = actual_index_pages
-        last_pdf = index_pdf
     else:
         raise RuntimeError(
             "Não foi possível estabilizar a quantidade de páginas do índice após "
@@ -843,8 +840,6 @@ def stabilize_index(scan: ScanResult, temp_dir: Path,
 
     # Regerar uma última vez com o estado estabilizado para garantir que o
     # arquivo salvo corresponde exatamente ao mapeamento usado.
-    assert last_pdf is not None
-    starts, final_total = calculate_page_starts(scan, assumed_index_pages)
     stabilized_pdf = temp_dir / "indice_final.pdf"
     actual_pages = generate_index_pdf(
         stabilized_pdf, scan, starts, font_regular, font_bold
@@ -855,9 +850,7 @@ def stabilize_index(scan: ScanResult, temp_dir: Path,
             f"esperado={assumed_index_pages}, obtido={actual_pages}."
         )
 
-    final_starts = starts
-    final_total = calculate_page_starts(scan, actual_pages)[1]
-    return stabilized_pdf, actual_pages, final_starts, final_total
+    return stabilized_pdf, actual_pages, starts, theoretical_total
 
 
 # =============================================================================
@@ -887,60 +880,33 @@ def assemble_base_pdf(scan: ScanResult, index_pdf: Path,
             index_pages = index_doc.page_count
     except Exception:
         index_pages = 1
-    total_target_pages = max(1, scan.valid_input_pages + index_pages + scan.manufacturer_cover_pages)
+    entries = tuple(_iter_assembly_entries(scan, index_pages))
+    total_target_pages = max(1, sum(entry.pages for entry in entries))
     inserted_pages = 0
 
     def update_assembly_progress(message: str) -> None:
         percent = 22 + 32 * min(inserted_pages, total_target_pages) / total_target_pages
         report_progress(percent, message)
 
-    def insert_item(item: PdfInfo) -> None:
-        nonlocal inserted_pages
-        print(
-            f"[MONTAGEM] Inserindo {item.section}: {item.path.name} "
-            f"({item.pages} página(s))...",
-            flush=True,
-        )
-        insert_pdf_document(output, item.path)
-        inserted_pages += item.pages
-        update_assembly_progress(f"Montando PDF: {inserted_pages}/{total_target_pages} páginas")
-
     try:
-        # 1) Capa principal.
-        for item in scan.cover_files:
-            insert_item(item)
-
-        # 2) Índice.
-        print("[MONTAGEM] Inserindo índice...", flush=True)
-        insert_pdf_document(output, index_pdf)
-        inserted_pages += index_pages
-        update_assembly_progress(f"Montando PDF: {inserted_pages}/{total_target_pages} páginas")
-
-        # 3) Manuais.
-        for item in scan.manuals:
-            insert_item(item)
-
-        # 4) Projetos / diagramas.
-        for item in scan.projects:
-            insert_item(item)
-
-        # 5) Ensaios / testes.
-        for item in scan.tests:
-            insert_item(item)
-
-        # 6) 04_X e eventuais 04_*.
-        for item in scan.extras:
-            insert_item(item)
-
-        # 7) Fabricantes.
-        for group in scan.manufacturers:
-            cover_path = manufacturer_cover_paths[group.name]
-            print(f"[MONTAGEM] Inserindo capa do fabricante: {group.name}...", flush=True)
-            insert_pdf_document(output, cover_path)
-            inserted_pages += 1
+        for entry in entries:
+            if entry.pdf is not None:
+                item = entry.pdf
+                source_path = item.path
+                print(
+                    f"[MONTAGEM] Inserindo {item.section}: {item.path.name} "
+                    f"({item.pages} página(s))...", flush=True,
+                )
+            elif entry.kind == "index":
+                source_path = index_pdf
+                print("[MONTAGEM] Inserindo índice...", flush=True)
+            else:
+                assert entry.manufacturer is not None
+                source_path = manufacturer_cover_paths[entry.manufacturer]
+                print(f"[MONTAGEM] Inserindo capa do fabricante: {entry.manufacturer}...", flush=True)
+            insert_pdf_document(output, source_path)
+            inserted_pages += entry.pages
             update_assembly_progress(f"Montando PDF: {inserted_pages}/{total_target_pages} páginas")
-            for item in group.files:
-                insert_item(item)
 
         if output.page_count == 0:
             raise RuntimeError("A montagem resultou em PDF vazio.")
@@ -1228,22 +1194,10 @@ def write_reports(output_dir: Path, scan: ScanResult, validation_lines: Iterable
 # =============================================================================
 
 def gerar_databook(root_dir: Path, output_dir: Path) -> Path:
-    global _SCAN_FILES_TOTAL, _SCAN_FILES_DONE
     root_dir = root_dir.resolve()
     output_dir = output_dir.resolve()
     validate_output_directory(root_dir, output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    _SCAN_FILES_DONE = 0
-    _SCAN_FILES_TOTAL = 0
-    if root_dir.exists() and root_dir.is_dir():
-        try:
-            _SCAN_FILES_TOTAL = sum(
-                1 for folder in root_dir.iterdir()
-                if folder.is_dir() and folder.resolve() != output_dir
-                for _ in folder.iterdir()
-            )
-        except OSError:
-            _SCAN_FILES_TOTAL = 0
     report_progress(1, "Verificando a estrutura de pastas...")
 
     if output_dir.parent == root_dir:
